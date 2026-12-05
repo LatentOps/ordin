@@ -5,33 +5,36 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Review commands and tool calls before running them.</strong></p>
-<p align="center">An open-source project by <a href="https://latentops.space/">LatentOps</a>.</p>
+<p align="center"><strong>Local safety checks for commands and agent tool calls.</strong></p>
 
-The v0.4 release is being prepared. Use the [verified core/Swarm artifact
-quickstart](docs/quickstart-0.4.md) for an exact-SHA candidate. The immutable
-`v0.3.0` tag remains the published reference until v0.4 qualification and
-publication complete; these docs do not announce a new public release.
+<p align="center">
+  <a href="https://github.com/LatentOps/ordin/actions/workflows/tests.yml"><img src="https://github.com/LatentOps/ordin/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/LatentOps/ordin/releases"><img src="https://img.shields.io/github/v/release/LatentOps/ordin" alt="Latest published release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0 license"></a>
+</p>
 
-Ordin is a Python library and CLI for developers and AI agents. It examines a
-proposed action, identifies effects such as file deletion or network access,
-and returns `allow`, `warn`, `ask`, or `block` with reasons. You can also describe
-a task in plain language to find a shell command for it.
+Ordin is an open-source Python library and CLI for reviewing shell commands and
+agent tool calls before execution. It identifies effects such as file deletion,
+network access and privilege changes, then returns `allow`, `warn`, `ask` or
+`block`, with reasons. It can also turn a plain-language task into a suggested
+shell command.
 
-The core runs locally, uses deterministic rules, and has no required runtime
-dependencies. It does not send commands, tool arguments, or history to a hosted
-service.
+Core review runs locally with deterministic rules and no required runtime
+dependencies. Commands, tool arguments and history stay on your machine.
 
-## Install and try it
+An open-source project by [LatentOps](https://latentops.space/).
 
-Use Python 3.10–3.13 and Git. The v0.3 line is tested on Linux and macOS;
-command knowledge remains Linux-first where platform metadata says so.
+## Documentation
 
-The current stable release is `v0.3.0`, including Codex, MCP HTTP, live sessions,
-contract pinning and private capture. Use its tag or verified wheel for a
-repeatable installation; `main` is the development branch.
+Start with the [documentation index](docs/README.md),
+[Python API](docs/python-api.md) or [agent integration guides](#agent-integrations).
+For bugs and questions, [open an issue](https://github.com/LatentOps/ordin/issues).
+Report vulnerabilities through the [private security process](SECURITY.md).
 
-Install the stable release in a virtual environment:
+## Quick start
+
+Use Python 3.10–3.13 and Git. Install the published stable release in a virtual
+environment:
 
 ```bash
 python3 -m venv .venv
@@ -39,6 +42,9 @@ source .venv/bin/activate
 python -m pip install "git+https://github.com/LatentOps/ordin.git@v0.3.0"
 ordin doctor
 ```
+
+On Windows, activate with `.venv\Scripts\Activate.ps1`. See
+[installation](docs/installation.md) for platform-specific instructions.
 
 Review a command:
 
@@ -52,43 +58,32 @@ risk: low
 - reads source-control state (git status)
 ```
 
-`check` reviews the quoted command without executing it. `doctor` validates
-Ordin's local command data and schemas.
-
-<details>
-<summary>Install the development branch instead</summary>
-
-To try unreleased changes, install `main`:
+Review a destructive proposal without executing it:
 
 ```bash
-python -m pip install "git+https://github.com/LatentOps/ordin.git"
+ordin check "rm -rf /"
 ```
 
-Development builds can change between installs. Use the version tag for a
-repeatable release installation.
+```text
+decision: block
+risk: critical
+```
 
-</details>
+`check` analyzes the quoted command; it never runs it. `doctor` checks the
+installed command data, graph and schemas. The [offline quickstart](docs/quickstart.md)
+includes local integration fixtures that need no model, account or credentials.
 
-The [v0.3.0 release](https://github.com/LatentOps/ordin/releases/tag/v0.3.0) also
-provides a wheel, source archive and integrity metadata. Read the
-[release notes](docs/releases/v0.3.0.md) for changes since v0.2.0.
+**Release status:** `v0.3.0` is the latest published stable release. The `main`
+branch prepares v0.4. For its additional host, Assurance and Swarm features, use
+the [verified candidate quickstart](docs/quickstart-0.4.md) and
+[v0.4 compatibility guide](docs/public-compatibility-0.4.md). A package version
+on `main` does not announce a qualified release.
 
-See [installation](docs/installation.md) for other install options and optional
-semantic search dependencies.
+## Features
 
-Start with the [offline v0.3 quickstart](docs/quickstart.md).
-Its wheel-based acceptance script verifies every maintained integration with
-local fixtures and no model or credential requirement. The [v0.3 release notes](docs/releases/v0.3.0.md)
-record compatibility changes and limitations.
+### Command discovery
 
-For v0.4, follow the [artifact quickstart](docs/quickstart-0.4.md),
-[public contract and migration policy](docs/public-compatibility-0.4.md) and
-[release preparation notes](docs/releases/v0.4.0.md). Core review stays portable;
-physical owned-worker protection requires the supported Linux kernel setup.
-
-## Find a command
-
-Describe what you want to do:
+Describe the task instead of remembering a command and its flags:
 
 ```bash
 ordin what is using port 3000 --limit 1
@@ -96,36 +91,18 @@ ordin find files larger than 1gb
 ordin search "lookup dns for example.com" --limit 3
 ```
 
-For the port query, Ordin suggests `lsof -i :3000`. Results include the command's
-purpose, examples, risk, and local availability. Ordin prints suggestions; you
-choose whether to run them.
+The port query can suggest `lsof -i :3000`, explain its purpose and report
+whether it is available locally. Suggestions are printed for you to review.
+Command knowledge is Linux-first where platform metadata says so.
 
-Search uses BM25 lexical ranking over curated command cards. The optional
-[semantic reranker](docs/semantic-reranking.md) works with an explicitly supplied
-local model and does not download one automatically.
+Search uses BM25 ranking over curated command cards. The optional
+[semantic reranker](docs/semantic-reranking.md) uses an explicitly supplied local
+model; Ordin does not download one automatically.
 
-## Understand and enforce a decision
+### Explainable action review
 
-The CLI is advisory by default: a completed review exits successfully even when
-its decision is `warn`, `ask`, or `block`. Use `--enforce` when a script or CI job
-needs a failing exit status:
-
-```bash
-ordin check "git status --short" --json --enforce
-```
-
-| Decision | What it means | Default `AgentGate` result | Exit with `--enforce` |
-| --- | --- | --- | --- |
-| `allow` | Recognized behavior with no stronger finding | `execute` | `0` |
-| `warn` | Known behavior with elevated risk | `escalate` | `10` |
-| `ask` | Unknown semantics or an approval requirement | `escalate` | `20` |
-| `block` | A critical condition or explicit blocking policy | `deny` | `30` |
-
-Invalid CLI input returns `2`. An explicit `--fail-on` threshold changes which
-decisions cause a nonzero exit. See [enforcement and exit codes](docs/enforcement.md)
-for threshold examples and the full exit-code contract.
-
-Provide intent and execution context when they matter:
+Reviews combine recognized command semantics, resource paths, explicit policy
+and bounded history. Supply task intent and execution context when needed:
 
 ```bash
 ordin review \
@@ -136,120 +113,58 @@ ordin review \
   --json
 ```
 
-Reviews can combine shell parsing, command semantics, resource paths, local
-policy, and bounded action history. Unknown behavior remains uncertain.
-Caller-supplied policies can strengthen a decision but cannot weaken a stronger
-core finding.
+Generic action envelopes also cover tool and MCP calls. Trusted tool semantics
+match exact identities; a tool's description does not grant it trusted effects.
+Unknown behavior remains uncertain. See [action review](docs/action-review.md)
+and [tool adapters](docs/tool-and-mcp-adapters.md).
 
-## Use Ordin from Python
+### Decisions for scripts and agents
 
-`AgentGate` translates a review into a runtime decision:
+The CLI is advisory by default: completing a review can exit successfully even
+when the proposal needs attention. Add `--enforce` to use its exit status:
+
+```bash
+ordin check "git status --short" --json --enforce
+```
+
+| Decision | Meaning | Default `AgentGate` disposition | Enforced exit code |
+| --- | --- | --- | --- |
+| `allow` | Recognized behavior with no stronger finding | `execute` | `0` |
+| `warn` | Known behavior with elevated risk | `escalate` | `10` |
+| `ask` | Unknown semantics or required approval | `escalate` | `20` |
+| `block` | Critical condition or explicit blocking policy | `deny` | `30` |
+
+Invalid CLI input exits `2`. An explicit `--fail-on` changes the attention
+threshold; it does not erase an explicit block. Read the
+[enforcement contract](docs/enforcement.md) before wiring decisions into execution.
+
+### Python API
+
+Use the same review engine in your application:
 
 ```python
 from ordin import AgentGate
 
-decision = AgentGate().evaluate(
-    "git status --short",
-    intent="inspect repository state",
-)
+gate = AgentGate()
+decision = gate.evaluate("git status --short", intent="inspect repository state")
 
 print(decision.disposition)  # execute
 print(decision.may_execute)  # True
 ```
 
-Your runtime should execute the proposed action only when `may_execute` is true.
-It handles approval when `requires_approval` is true and rejects a denied action.
-The gate itself never runs the command.
+The gate returns a decision and never executes the command. The integrating
+runtime owns execution, approval, credentials and sandboxing. It must preserve
+the reviewed operation through final dispatch. An `allow` result is not proof
+of safety for arbitrary code or permission to widen the task's authority.
 
-For generic actions, use `ActionEnvelope` and `AgentGate.evaluate_action()`.
-`ToolCallAdapter` and `MCPAdapter` preserve tool identity and arguments; trusted
-semantics match exact identities. See the [Python API](docs/python-api.md) and
-[tool adapters](docs/tool-and-mcp-adapters.md).
+Use `ActionEnvelope` with `AgentGate.evaluate_action()` for structured actions.
+The [API reference](docs/python-api.md) includes history, observations and adapter
+examples.
 
-## Connect an agent or shell
+### Policy, context and audit
 
-On the **0.4 development branch**, start with [safe setup](docs/setup.md):
-
-```sh
-ordin setup cursor --dry-run
-ordin setup cursor
-ordin setup smoke cursor
-```
-
-Choose `claude`, `codex`, `cursor`, `hermes`, `mcp`, `mcp-http`, or `shell`.
-`ordin setup status` checks configuration; `ordin setup remove cursor` removes an
-unchanged owned profile. Review host trust before real use. Existing files are
-preserved; the guides below retain manual configuration for v0.3 and advanced use.
-
-| Integration | Entry point | Guide |
-| --- | --- | --- |
-| Ordin Security | `ordin security` | [Profiles, offline scanner imports, diff triage, and bounded checks](docs/assurance/security-integration.md) |
-| Claude Code hooks | `ordin-claude-hook` | [Hook configuration and supported tools](docs/claude-code-integration.md) |
-| Codex hooks | `ordin-codex-hook` | [Hooks and plugin configuration](docs/codex-integration.md) |
-| Cursor hooks (0.4 development) | `ordin-cursor-hook` | [Native hooks and host limitations](docs/cursor-integration.md) |
-| Hermes Agent hooks (0.4 development) | `ordin-hermes-hook` | [Pinned hook contract and profile setup](docs/hermes-integration.md) |
-| An MCP client and stdio server | `ordin-mcp-proxy` | [Proxy setup and tool semantics](docs/mcp-safety-proxy.md) |
-| An MCP client and HTTP server | `ordin-mcp-http` | [Streamable HTTP setup](docs/mcp-http-proxy.md) |
-| Optional Linux managed tool host (0.4 development) | `ordin-swarm-host` | [Shared host setup and supported coverage](docs/swarm/managed-tool-host.md) |
-| Bash or Zsh | `ordin shell-init` and `orun` | [Reviewed shell execution](docs/shell-integration.md) |
-| Your own runtime | Python API or JSON CLI | [Runnable integration examples](examples/integrations/README.md) |
-
-The MCP proxy reviews `tools/call` requests before forwarding them to its
-configured server. Unknown tools require approval by default. Claude Code hooks
-map decisions to the runtime's permission flow and can record post-tool
-observations.
-
-The optional `ordin-swarm` package also exposes a shared Linux managed host for
-owned reads, governed artifact writes, pinned fetch routes and configured fixed
-tests, using native coordination, budgets and exact operator review. Ordinary
-MCP client processes remain outside its confinement boundary; supported fresh
-agent launch is a separate explicit path described in the guide above.
-
-From a matching checkout and activated Ordin environment, try these harmless
-hook requests before configuring a host:
-
-```bash
-ordin-claude-hook pre < examples/claude-code-pre.json
-ordin-codex-hook doctor
-ordin-codex-hook pre < examples/codex-pre.json
-```
-
-For Claude, merge the reviewed `hooks` object from
-[`examples/claude-code-settings.json`](examples/claude-code-settings.json) into
-the host settings. For Codex, `ordin-codex-hook install ~/.codex/hooks.json`
-creates a new hook layer and refuses an existing file; review/trust it in
-Codex `/hooks`. The guides explain host permissions and existing-config handling.
-
-MCP onboarding follows `inspect → scaffold → human review → validate → lock →
-proxy`. Discovery never grants trusted effects. The quickstart provides a
-complete local stdio fixture and an HTTP loopback check.
-
-## Keep session context
-
-One individually ordinary step can become risky after another. A trusted
-observation that a read exposed a secret can make a subsequent upload a block.
-Maintained integrations use the same bounded action/observation history;
-MCP sessions retain it in memory. Claude/Codex persistence is optional and needs
-explicit lifecycle hooks and a private state path. Nothing reads a transcript
-to invent intent or history. See [live sessions](docs/integration-sessions.md).
-
-## Use a shell wrapper
-
-For a Bash session, enable the shell wrapper explicitly:
-
-```bash
-source <(ordin shell-init bash)
-orun 'git status --short'
-```
-
-`orun` executes a command after its review flow permits it. The MCP proxy launches
-the configured server; that server executes its tools.
-The integrating runtime remains responsible for credentials, sandboxing, and
-approval UI. Ordin does not edit shell startup files automatically.
-
-## JSON, policy, and audit evidence
-
-From a repository checkout, try the versioned example requests:
+From a matching source checkout, review the versioned example requests and an
+explicit policy:
 
 ```bash
 ordin review --stdin --json < examples/review.json
@@ -258,41 +173,79 @@ ordin policy validate examples/policy.json
 ordin action --stdin --policy examples/policy.json --json < examples/action.json
 ```
 
-Public schemas live in [schemas/](schemas/). The [policy guide](docs/policies.md)
-explains action and context selectors; [temporal policies](docs/temporal-policies.md)
-cover patterns across multiple actions.
+Policies can strengthen review requirements; they cannot weaken a stronger core
+finding. [Temporal policies](docs/temporal-policies.md) cover patterns across
+actions. Trusted observations can make a later upload a block when an earlier
+read exposed a secret. Integrations retain bounded session context; they do not
+read transcripts to invent intent or history.
 
-Reviews expose structured provenance and advisory execution-capability profiles.
-Ordin can also derive a [versioned runtime capability contract](docs/runtime-capabilities.md).
-The [optional Ordin Runtime integration](docs/runtime-integration.md) compiles supported
-contracts without widening authority and returns correlated runtime evidence.
-Local audit persistence is optional and disabled by default. Read
+Local audit persistence is optional and off by default. Reviews expose
+structured provenance, and the public JSON contracts are in [schemas/](schemas/).
+See [policy](docs/policies.md), [sessions](docs/integration-sessions.md),
 [audit and provenance](docs/audit-and-provenance.md) and
-[execution observations](docs/execution-evidence.md) for the evidence contracts
-and redaction behavior.
+[execution evidence](docs/execution-evidence.md).
 
-## What the tests establish
+## Agent integrations
 
-CI runs Python 3.10–3.13 and native macOS, validates an isolated wheel, checks
-Debian/Fedora installation, and runs safety, trajectory, regression, integration,
-quickstart, CodeQL and workflow-security gates.
-The [evaluation reports](docs/integration-evaluation.md) separate core review,
-adapter handling, and local subprocess overhead. Each records its workloads,
-revision, environment, and measurement limits.
-The [Agent Safety Corpus v1](docs/agent-safety-corpus.md) adds versioned maintainer-derived
-failures and explicit synthetic controls on the 0.4 development branch.
+The **v0.4 candidate** includes reviewed setup plans and smoke checks. Preview
+configuration changes before applying them:
 
-Release-facing measurements are regenerated by the exact-candidate gate;
-historical reports are not measurements of a later release. Release artifacts
-gain checksums, a build inventory and verified provenance; these identify bytes
-and build origin, not proof that source is vulnerability-free.
+```bash
+ordin setup cursor --dry-run
+ordin setup cursor
+ordin setup smoke cursor
+```
 
-These checks cover finite fixtures and recognized semantics. An `allow` decision
-is not proof that an arbitrary action is safe. Keep execution permissions and
-sandbox controls in the runtime, and supply the context and history needed for
-the review. Local adapter timing does not measure a complete live-agent session.
+Setup preserves existing files. Configuration status is separate from verified
+host enablement and execution coverage. The [setup guide](docs/setup.md) covers
+trust, status, rollback and existing configurations.
 
-## Contribute
+| Integration | Entry point | Guide |
+| --- | --- | --- |
+| Claude Code | `ordin-claude-hook` | [Hooks and supported tools](docs/claude-code-integration.md) |
+| Codex | `ordin-codex-hook` | [Hooks and plugin](docs/codex-integration.md) |
+| Cursor · v0.4 candidate | `ordin-cursor-hook` | [Native hooks](docs/cursor-integration.md) |
+| Hermes · v0.4 candidate | `ordin-hermes-hook` | [Pinned host contract](docs/hermes-integration.md) |
+| MCP stdio | `ordin-mcp-proxy` | [Proxy and tool semantics](docs/mcp-safety-proxy.md) |
+| MCP Streamable HTTP | `ordin-mcp-http` | [HTTP proxy](docs/mcp-http-proxy.md) |
+| Bash / Zsh | `ordin shell-init`, `orun` | [Shell wrapper](docs/shell-integration.md) |
+| Your runtime | Python API / JSON CLI | [Runnable examples](examples/integrations/README.md) |
+
+The MCP proxy reviews `tools/call` before forwarding to its configured server;
+unknown tools require approval by default. MCP onboarding follows
+**inspect → scaffold → human review → validate → lock → proxy**. Discovery does
+not establish trusted semantics or grant execution authority.
+
+For Bash, opt into the reviewed execution wrapper for the current session:
+
+```bash
+source <(ordin shell-init bash)
+orun 'git status --short'
+```
+
+`orun` executes after its review flow permits the action. Proxies launch the
+configured server, which executes its tools. These integration processes are
+separate from dependency-free core review. Ordin does not edit shell startup
+files automatically.
+
+### Optional v0.4 components
+
+- **[Ordin Security](docs/assurance/security-integration.md):** profiles, offline
+  scanner imports, diff triage and bounded verification. Verification does not
+  create operator approval.
+- **[Ordin Runtime](docs/runtime-integration.md):** compiles supported review
+  contracts without widening authority and correlates runtime evidence.
+- **[Managed tool host](docs/swarm/managed-tool-host.md):** the optional
+  `ordin-swarm` Linux host mediates owned reads, governed artifact writes,
+  pinned fetch routes and fixed tests, with coordination and shared budgets.
+  Ordinary external MCP clients remain outside its confinement boundary.
+
+Use the [candidate artifact quickstart](docs/quickstart-0.4.md) for matching
+components and exact source identities. Physical owned-worker protection needs
+the supported Linux kernel configuration; portable review does not imply
+whole-host containment.
+
+## Development
 
 ```bash
 git clone https://github.com/LatentOps/ordin.git
@@ -303,22 +256,20 @@ pre-commit run --all-files
 pytest -q
 ```
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). To extend command knowledge, read
-[command packs](docs/command-packs.md) and [semantic analyzers](docs/semantic-analyzers.md).
-For debugging and regression work, see [integration diagnostics](docs/integration-troubleshooting.md),
-[local trace capture](docs/trace-capture.md), and [regression promotion](docs/regression-promotion.md).
+Use Python 3.11+ for the pre-commit toolchain. Python 3.10 remains supported for
+Ordin and its tests. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the shared local
+and CI gates, and [command packs](docs/command-packs.md) to extend command knowledge.
 
-The [documentation index](docs/README.md) links to the architecture, examples,
-and detailed API contracts.
+CI covers supported Python/platform combinations, installed artifacts, safety
+and regression fixtures, host contracts, CodeQL and workflow security.
+[Evaluation reports](docs/integration-evaluation.md) record the tested revision,
+workload and limits. Finite fixtures and local timings do not establish arbitrary
+program safety or complete live-agent robustness.
 
-See the [compatibility matrix](docs/compatibility.md) for Linux/macOS validation,
-supported integrations, and Linux-specific command metadata.
-
-## Security
-
-Report vulnerabilities through the [private security process](SECURITY.md).
-The [threat model](docs/threat-model.md) explains review, execution, evidence,
-and release trust boundaries.
+For support, start with [compatibility](docs/compatibility.md),
+[integration troubleshooting](docs/integration-troubleshooting.md) or the
+[feedback intake guide](docs/feedback-intake.md). Release-facing evidence belongs
+to its exact candidate; historical results do not qualify a later build.
 
 ## License
 
