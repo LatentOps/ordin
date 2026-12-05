@@ -22,6 +22,11 @@ updates:
         patterns:
           - "pydantic"
           - "pydantic-core"
+      psycopg-driver:
+        applies-to: version-updates
+        patterns:
+          - "psycopg"
+          - "psycopg-binary"
       per-dependency:
         applies-to: version-updates
         patterns:
