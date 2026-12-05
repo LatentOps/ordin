@@ -16,6 +16,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Legacy AutoGen Core requires protobuf~=5.29.3. Patch updates remain eligible.
+      - dependency-name: "protobuf"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
     groups:
       pydantic-parser:
         applies-to: version-updates
